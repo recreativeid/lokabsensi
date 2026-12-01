@@ -1,7 +1,7 @@
 import type { AppSettings, BrandingInfo } from '../../shared/types';
-import { api, ApiError } from '../api';
 import { escapeHtml } from '../format';
 import { icons } from '../icons';
+import { lokabsensiService } from '../service';
 import { showToast } from '../toast';
 
 export async function renderAdminSettingsView(
@@ -12,10 +12,9 @@ export async function renderAdminSettingsView(
 
   let settings: AppSettings;
   try {
-    const res = await api.get<{ settings: AppSettings }>('/api/admin/settings');
-    settings = res.settings;
+    settings = await lokabsensiService.getAdminSettings();
   } catch (err) {
-    const msg = err instanceof ApiError ? err.message : 'Gagal memuat pengaturan.';
+    const msg = err instanceof Error ? err.message : 'Gagal memuat pengaturan.';
     container.innerHTML = `<div class="card"><div class="empty-state">${escapeHtml(msg)}</div></div>`;
     return;
   }
@@ -62,12 +61,12 @@ export async function renderAdminSettingsView(
         </div>
 
         <div class="field">
-          <label class="field-label" for="set-logo">Logo Instansi (URL Gambar atau /assets/logo.jpg)</label>
+          <label class="field-label" for="set-logo">Logo Instansi (URL Gambar atau ./assets/logo.jpg)</label>
           <div class="logo-preview-row">
             <div class="brand-mark sm" id="settings-logo-preview">
-              <img src="${escapeHtml(settings.logo_url || '/assets/logo.jpg')}" alt="Preview logo" />
+              <img src="${escapeHtml(settings.logo_url || './assets/logo.jpg')}" alt="Preview logo" />
             </div>
-            <input id="set-logo" name="logo_url" class="input" type="text" placeholder="/assets/logo.jpg atau https://contoh.com/logo.png" value="${escapeHtml(settings.logo_url)}" />
+            <input id="set-logo" name="logo_url" class="input" type="text" placeholder="./assets/logo.jpg atau https://contoh.com/logo.png" value="${escapeHtml(settings.logo_url)}" />
           </div>
         </div>
 
@@ -103,7 +102,7 @@ export async function renderAdminSettingsView(
   logoInput?.addEventListener('input', () => {
     if (!logoPreview) return;
     const url = logoInput.value.trim();
-    const resolved = /^(\/|https?:\/\/).+/i.test(url) ? url : '/assets/logo.jpg';
+    const resolved = /^(\.\/|\/|https?:\/\/).+/i.test(url) ? url : './assets/logo.jpg';
     logoPreview.innerHTML = `<img src="${escapeHtml(resolved)}" alt="Preview logo" />`;
   });
 
@@ -145,7 +144,7 @@ export async function renderAdminSettingsView(
 
     const fd = new FormData(form);
     try {
-      const res = await api.put<{ message: string; settings: AppSettings }>('/api/admin/settings', {
+      const res = await lokabsensiService.updateAdminSettings({
         org_name: String(fd.get('org_name') || '').trim(),
         org_subtitle: String(fd.get('org_subtitle') || '').trim(),
         logo_url: String(fd.get('logo_url') || '').trim(),
@@ -163,7 +162,7 @@ export async function renderAdminSettingsView(
         logo_url: res.settings.logo_url,
       });
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Gagal menyimpan pengaturan.', 'error');
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.', 'error');
     } finally {
       saving = false;
       if (saveBtn) {

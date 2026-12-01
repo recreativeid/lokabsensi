@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const outFile = path.resolve('public/assets/app.js');
+const outFile = path.resolve('assets/app.js');
 await mkdir(path.dirname(outFile), { recursive: true });
 
 const ctx = await esbuild.context({
@@ -16,7 +16,7 @@ const ctx = await esbuild.context({
 });
 
 await ctx.watch();
-console.log('Watching client TypeScript -> public/assets/app.js');
+console.log('Watching client TypeScript -> assets/app.js');
 
 const isWin = process.platform === 'win32';
 const npxBin = isWin ? 'npx.cmd' : 'npx';

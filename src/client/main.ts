@@ -1,7 +1,7 @@
 import type { AuthResponse, BrandingInfo, PublicUser } from '../shared/types';
-import { api } from './api';
 import { escapeHtml, getLiveWibClock, getTodayDDMMYYYY } from './format';
 import { icons } from './icons';
+import { initService, lokabsensiService } from './service';
 import { showToast } from './toast';
 import { renderAdminDashboardView } from './views/adminDashboardView';
 import { renderAdminLogsView } from './views/adminLogsView';
@@ -41,7 +41,7 @@ interface AppState {
   pendingCount: number;
 }
 
-const DEFAULT_LOGO_URL = '/assets/logo.jpg';
+const DEFAULT_LOGO_URL = './assets/logo.jpg';
 
 const appRoot = document.getElementById('app')!;
 const state: AppState = {
@@ -240,9 +240,9 @@ function renderAuthenticatedShell(): void {
 
   const handleLogout = async () => {
     try {
-      await api.post('/api/auth/logout');
+      await lokabsensiService.logout();
     } catch {
-      // ignore network error on logout
+      // ignore error on logout
     }
     state.user = null;
     state.pendingCount = 0;
@@ -267,12 +267,19 @@ function renderLogin(): void {
       state.activeTab = payload.user.role === 'admin' ? 'dashboard' : 'beranda';
       renderAuthenticatedShell();
     },
+    onConfigChanged: async () => {
+      await bootstrap(true);
+    },
   });
 }
 
-async function bootstrap(): Promise<void> {
+async function bootstrap(skipInit = false): Promise<void> {
+  if (!skipInit) {
+    await initService();
+  }
+
   try {
-    const me = await api.get<AuthResponse>('/api/auth/me');
+    const me = await lokabsensiService.me();
     state.user = me.user;
     state.branding = me.branding;
     state.activeTab = me.user.role === 'admin' ? 'dashboard' : 'beranda';
@@ -283,7 +290,7 @@ async function bootstrap(): Promise<void> {
   }
 
   try {
-    state.branding = await api.get<BrandingInfo>('/api/public/branding');
+    state.branding = await lokabsensiService.getPublicBranding();
   } catch {
     // keep defaults
   }

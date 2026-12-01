@@ -2,7 +2,7 @@ import esbuild from 'esbuild';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const outFile = path.resolve('public/assets/app.js');
+const outFile = path.resolve('assets/app.js');
 await mkdir(path.dirname(outFile), { recursive: true });
 
 await esbuild.build({
@@ -10,9 +10,9 @@ await esbuild.build({
   bundle: true,
   format: 'esm',
   target: 'es2020',
-  sourcemap: true,
-  minify: process.env.NODE_ENV === 'production',
+  sourcemap: false,
+  minify: true,
   outfile: outFile,
 });
 
-console.log('Built client bundle -> public/assets/app.js');
+console.log('Built client bundle -> assets/app.js');

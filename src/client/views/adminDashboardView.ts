@@ -1,7 +1,7 @@
 import type { DashboardSummary } from '../../shared/types';
-import { api, ApiError } from '../api';
 import { escapeHtml, formatIsoToWibHHMM, renderStatusPill } from '../format';
 import { icons } from '../icons';
+import { lokabsensiService } from '../service';
 
 export async function renderAdminDashboardView(
   container: HTMLElement,
@@ -11,10 +11,10 @@ export async function renderAdminDashboardView(
 
   let summary: DashboardSummary;
   try {
-    summary = await api.get<DashboardSummary>('/api/admin/dashboard');
+    summary = await lokabsensiService.getAdminDashboard();
     onPendingCountChange?.(summary.pending_verification_count);
   } catch (err) {
-    const msg = err instanceof ApiError ? err.message : 'Gagal memuat dashboard.';
+    const msg = err instanceof Error ? err.message : 'Gagal memuat dashboard.';
     container.innerHTML = `<div class="card"><div class="empty-state">${escapeHtml(msg)}</div></div>`;
     return;
   }

@@ -1,7 +1,7 @@
 import type { AdminUsersPayload, PublicUser } from '../../shared/types';
-import { api, ApiError } from '../api';
 import { escapeHtml, renderStatusPill } from '../format';
 import { icons } from '../icons';
+import { lokabsensiService } from '../service';
 import { showToast } from '../toast';
 
 function openConfirmDeleteModal(user: PublicUser, onConfirm: () => Promise<void>): void {
@@ -55,10 +55,10 @@ export async function renderAdminUsersView(
 
   let data: AdminUsersPayload;
   try {
-    data = await api.get<AdminUsersPayload>('/api/admin/users');
+    data = await lokabsensiService.getAdminUsers();
     onPendingCountChange?.(data.pending.length);
   } catch (err) {
-    const msg = err instanceof ApiError ? err.message : 'Gagal memuat akun pengguna.';
+    const msg = err instanceof Error ? err.message : 'Gagal memuat akun pengguna.';
     container.innerHTML = `<div class="card"><div class="empty-state">${escapeHtml(msg)}</div></div>`;
     return;
   }
@@ -69,11 +69,14 @@ export async function renderAdminUsersView(
 
   async function handleStatusAction(id: string, action: 'approve' | 'reject'): Promise<void> {
     try {
-      const res = await api.patch<{ message: string }>(`/api/admin/users/${id}/${action}`);
+      const res =
+        action === 'approve'
+          ? await lokabsensiService.approveUser(id)
+          : await lokabsensiService.rejectUser(id);
       showToast(res.message, action === 'approve' ? 'success' : 'info');
       await refresh();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Gagal memproses akun.', 'error');
+      showToast(err instanceof Error ? err.message : 'Gagal memproses akun.', 'error');
     }
   }
 
@@ -246,11 +249,11 @@ export async function renderAdminUsersView(
       if (!user) return;
       openConfirmDeleteModal(user, async () => {
         try {
-          const res = await api.delete<{ message: string }>(`/api/admin/users/${user.id}`);
+          const res = await lokabsensiService.deleteUser(user.id);
           showToast(res.message, 'info');
           await refresh();
         } catch (err) {
-          showToast(err instanceof ApiError ? err.message : 'Gagal menghapus akun.', 'error');
+          showToast(err instanceof Error ? err.message : 'Gagal menghapus akun.', 'error');
         }
       });
     });

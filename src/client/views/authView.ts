@@ -1,12 +1,100 @@
 import type { AuthResponse, BrandingInfo } from '../../shared/types';
-import { api, ApiError } from '../api';
 import { escapeHtml } from '../format';
 import { icons } from '../icons';
+import {
+  connectSupabaseInBrowser,
+  disconnectBrowserSupabase,
+  getBackendKind,
+  hasSavedBrowserSupabaseConfig,
+  lokabsensiService,
+} from '../service';
 import { showToast } from '../toast';
 
 export interface AuthViewOptions {
   branding: BrandingInfo;
   onLoginSuccess: (payload: AuthResponse) => void;
+  onConfigChanged: () => Promise<void>;
+}
+
+function openSupabaseConnectModal(onConnected: () => Promise<void>): void {
+  const modalRoot = document.getElementById('modal-root');
+  if (!modalRoot) return;
+
+  const hasSaved = hasSavedBrowserSupabaseConfig();
+
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="supa-backdrop" role="dialog" aria-modal="true" aria-labelledby="supa-title">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" id="supa-title">Hubungkan Database Supabase</h3>
+            <div class="cell-sub">Untuk seluruh pengguna, isi juga di file assets/config.js</div>
+          </div>
+          <button type="button" class="icon-btn" id="supa-close" aria-label="Tutup">${icons.close}</button>
+        </div>
+        <form id="supa-connect-form" class="modal-body">
+          <div class="field">
+            <label class="field-label" for="supa-url">Supabase Project URL</label>
+            <input id="supa-url" name="url" class="input" type="url" placeholder="https://xxxx.supabase.co" required />
+          </div>
+          <div class="field">
+            <label class="field-label" for="supa-anon">Supabase Anon Public Key</label>
+            <input id="supa-anon" name="anonKey" class="input" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required />
+            <span class="field-hint">Pastikan Anda sudah menjalankan isi supabase/schema.sql di SQL Editor Supabase.</span>
+          </div>
+          <div class="action-group" style="justify-content:flex-end;">
+            ${
+              hasSaved
+                ? `<button type="button" id="supa-disconnect" class="btn btn-danger-soft btn-sm">Putuskan</button>`
+                : ''
+            }
+            <button type="button" id="supa-cancel" class="btn btn-secondary btn-sm">Batal</button>
+            <button type="submit" id="supa-submit" class="btn btn-primary btn-sm">Simpan & Hubungkan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+
+  const close = () => {
+    modalRoot.innerHTML = '';
+  };
+
+  modalRoot.querySelector('#supa-close')?.addEventListener('click', close);
+  modalRoot.querySelector('#supa-cancel')?.addEventListener('click', close);
+  modalRoot.querySelector('#supa-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) close();
+  });
+
+  modalRoot.querySelector('#supa-disconnect')?.addEventListener('click', async () => {
+    disconnectBrowserSupabase();
+    close();
+    showToast('Koneksi Supabase browser diputus. Kembali ke Mode Preview.', 'info');
+    await onConnected();
+  });
+
+  const form = modalRoot.querySelector<HTMLFormElement>('#supa-connect-form');
+  const submitBtn = modalRoot.querySelector<HTMLButtonElement>('#supa-submit');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form || !submitBtn) return;
+    const fd = new FormData(form);
+    const url = String(fd.get('url') || '');
+    const anonKey = String(fd.get('anonKey') || '');
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Menghubungkan...';
+    try {
+      await connectSupabaseInBrowser(url, anonKey);
+      close();
+      showToast('Berhasil terhubung ke Supabase!', 'success');
+      await onConnected();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal terhubung ke Supabase.', 'error');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Simpan & Hubungkan';
+    }
+  });
 }
 
 export function renderAuthView(container: HTMLElement, options: AuthViewOptions): void {
@@ -17,8 +105,9 @@ export function renderAuthView(container: HTMLElement, options: AuthViewOptions)
   const { branding } = options;
 
   function render(): void {
-    const logoSrc = branding.logo_url || '/assets/logo.jpg';
+    const logoSrc = branding.logo_url || './assets/logo.jpg';
     const logoMarkup = `<img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(branding.org_name || 'LokAbsensi')}" />`;
+    const backendKind = getBackendKind();
 
     container.innerHTML = `
       <main class="auth-shell">
@@ -83,17 +172,25 @@ export function renderAuthView(container: HTMLElement, options: AuthViewOptions)
           }
 
           ${
-            branding.storage_mode === 'memory'
+            backendKind === 'preview'
               ? `
                 <div class="demo-box">
-                  <div><strong>Mode Preview Lokal</strong> (Belum terhubung Supabase)</div>
+                  <div><strong>Mode Preview Browser</strong> (Data tersimpan lokal)</div>
                   <div class="demo-pills">
                     <button type="button" class="demo-fill-btn" data-demo-user="admin" data-demo-pass="admin123">Isi Admin (admin)</button>
                     <button type="button" class="demo-fill-btn" data-demo-user="sri123" data-demo-pass="guru123">Isi Guru (sri123)</button>
+                    <button type="button" class="demo-fill-btn" id="btn-open-supa">Hubungkan Supabase</button>
                   </div>
                 </div>
               `
-              : ''
+              : backendKind === 'supabase' && hasSavedBrowserSupabaseConfig()
+                ? `
+                  <div class="demo-box" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <span><strong>Supabase Terhubung</strong></span>
+                    <button type="button" class="demo-fill-btn" id="btn-open-supa">Ubah Koneksi</button>
+                  </div>
+                `
+                : ''
           }
         </section>
       </main>
@@ -108,6 +205,10 @@ export function renderAuthView(container: HTMLElement, options: AuthViewOptions)
           render();
         }
       });
+    });
+
+    container.querySelector('#btn-open-supa')?.addEventListener('click', () => {
+      openSupabaseConnectModal(options.onConfigChanged);
     });
 
     container.querySelectorAll<HTMLButtonElement>('[data-demo-user]').forEach((btn) => {
@@ -141,11 +242,11 @@ export function renderAuthView(container: HTMLElement, options: AuthViewOptions)
         render();
 
         try {
-          const result = await api.post<AuthResponse>('/api/auth/login', { username, password });
+          const result = await lokabsensiService.login(username, password);
           showToast(`Selamat datang, ${result.user.full_name}`, 'success');
           options.onLoginSuccess(result);
         } catch (err) {
-          const msg = err instanceof ApiError ? err.message : 'Gagal masuk ke sistem.';
+          const msg = err instanceof Error ? err.message : 'Gagal masuk ke sistem.';
           alertState = { type: 'error', message: msg };
           submitting = false;
           render();
@@ -169,7 +270,7 @@ export function renderAuthView(container: HTMLElement, options: AuthViewOptions)
         render();
 
         try {
-          const result = await api.post<{ message: string }>('/api/auth/register', {
+          const result = await lokabsensiService.register({
             full_name,
             username,
             role_label,
@@ -180,7 +281,7 @@ export function renderAuthView(container: HTMLElement, options: AuthViewOptions)
           submitting = false;
           render();
         } catch (err) {
-          const msg = err instanceof ApiError ? err.message : 'Pendaftaran gagal.';
+          const msg = err instanceof Error ? err.message : 'Pendaftaran gagal.';
           alertState = { type: 'error', message: msg };
           submitting = false;
           render();

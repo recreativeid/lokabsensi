@@ -230,8 +230,8 @@ router.put('/admin/settings', async (req: AuthenticatedRequest, res: Response) =
       return;
     }
 
-    if (logoUrl && !/^(\/|https?:\/\/).+/i.test(logoUrl)) {
-      res.status(400).json({ error: 'URL logo harus diawali /, http://, atau https://.' });
+    if (logoUrl && !/^(\.\/|\/|https?:\/\/).+/i.test(logoUrl)) {
+      res.status(400).json({ error: 'URL logo harus diawali ./, /, http://, atau https://.' });
       return;
     }
 

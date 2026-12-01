@@ -42,7 +42,7 @@ export class SupabaseRepository implements DataRepository {
         id: 1,
         org_name: 'LokAbsensi',
         org_subtitle: 'Presensi Lokasi Cerdas',
-        logo_url: '/assets/logo.jpg',
+        logo_url: './assets/logo.jpg',
         target_lat: -7.31533,
         target_lng: 110.17606,
         radius_meters: 100,

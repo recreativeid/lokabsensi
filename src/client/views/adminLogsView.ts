@@ -1,12 +1,81 @@
 import type { AttendanceLogWithUser } from '../../shared/types';
-import { api, ApiError } from '../api';
 import {
   escapeHtml,
   formatIsoDateDDMMYYYY,
   formatIsoToWibHHMM,
+  getTodayDDMMYYYY,
   renderStatusPill,
 } from '../format';
 import { icons } from '../icons';
+import { lokabsensiService } from '../service';
+import { showToast } from '../toast';
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const str = value === null || value === undefined ? '' : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function downloadLogsCsv(logs: AttendanceLogWithUser[]): void {
+  const headers = [
+    'Nama',
+    'Username',
+    'Peran',
+    'Tanggal',
+    'Jam Masuk (WIB)',
+    'Status Masuk',
+    'Jarak Masuk (m)',
+    'Koordinat Masuk',
+    'Jam Pulang (WIB)',
+    'Status Pulang',
+    'Jarak Pulang (m)',
+    'Koordinat Pulang',
+  ];
+
+  const lines = [headers.map(escapeCsvCell).join(',')];
+  for (const log of logs) {
+    const checkinCoords =
+      log.checkin_lat !== null && log.checkin_lng !== null
+        ? `${log.checkin_lat.toFixed(6)}, ${log.checkin_lng.toFixed(6)}`
+        : '-';
+    const checkoutCoords =
+      log.checkout_lat !== null && log.checkout_lng !== null
+        ? `${log.checkout_lat.toFixed(6)}, ${log.checkout_lng.toFixed(6)}`
+        : '-';
+
+    lines.push(
+      [
+        log.user.full_name,
+        `@${log.user.username}`,
+        log.user.role_label,
+        formatIsoDateDDMMYYYY(log.attendance_date),
+        formatIsoToWibHHMM(log.checkin_time),
+        log.checkin_status || '-',
+        log.checkin_distance_m ?? '-',
+        checkinCoords,
+        formatIsoToWibHHMM(log.checkout_time),
+        log.checkout_status || '-',
+        log.checkout_distance_m ?? '-',
+        checkoutCoords,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+  }
+
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const todayStamp = getTodayDDMMYYYY().replace(/\//g, '-');
+  link.href = url;
+  link.download = `lokabsensi-log-${todayStamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 function openLocationModal(log: AttendanceLogWithUser): void {
   const modalRoot = document.getElementById('modal-root');
@@ -20,9 +89,7 @@ function openLocationModal(log: AttendanceLogWithUser): void {
   const osmEmbedUrl = hasCoords
     ? `https://www.openstreetmap.org/export/embed.html?bbox=${lng - delta},${lat - delta},${lng + delta},${lat + delta}&layer=mapnik&marker=${lat},${lng}`
     : '';
-  const googleMapsUrl = hasCoords
-    ? `https://www.google.com/maps?q=${lat},${lng}`
-    : '#';
+  const googleMapsUrl = hasCoords ? `https://www.google.com/maps?q=${lat},${lng}` : '#';
 
   modalRoot.innerHTML = `
     <div class="modal-backdrop" id="map-backdrop" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
@@ -90,34 +157,20 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
     renderRowsOnly();
 
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set('search', search.trim());
-      if (dateFilter) params.set('date', dateFilter);
-      const qs = params.toString() ? `?${params.toString()}` : '';
-      const res = await api.get<{ logs: AttendanceLogWithUser[] }>(`/api/admin/logs${qs}`);
-      logs = res.logs;
+      logs = await lokabsensiService.getAdminLogs({
+        search: search.trim() || undefined,
+        date: dateFilter || undefined,
+      });
     } catch (err) {
-      errorMsg = err instanceof ApiError ? err.message : 'Gagal memuat log absensi.';
+      errorMsg = err instanceof Error ? err.message : 'Gagal memuat log absensi.';
     } finally {
       loading = false;
       renderRowsOnly();
     }
   }
 
-  function buildExportUrl(): string {
-    const params = new URLSearchParams();
-    if (search.trim()) params.set('search', search.trim());
-    if (dateFilter) params.set('date', dateFilter);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    return `/api/admin/logs/export.csv${qs}`;
-  }
-
   function renderRowsOnly(): void {
     const bodyEl = container.querySelector<HTMLElement>('#logs-body');
-    const exportEl = container.querySelector<HTMLAnchorElement>('#btn-export-csv');
-    if (exportEl) {
-      exportEl.href = buildExportUrl();
-    }
     if (!bodyEl) return;
 
     if (loading) {
@@ -247,10 +300,10 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
             <input id="logs-search" class="input with-icon" type="search" placeholder="Cari nama atau username..." />
           </div>
           <input id="logs-date" class="input" style="width:auto;" type="date" aria-label="Filter tanggal" />
-          <a id="btn-export-csv" class="btn btn-primary btn-sm" href="/api/admin/logs/export.csv" download>
+          <button type="button" id="btn-export-csv" class="btn btn-primary btn-sm">
             ${icons.download}
             <span>Ekspor CSV</span>
-          </a>
+          </button>
         </div>
       </div>
 
@@ -272,6 +325,15 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
   dateInput?.addEventListener('change', () => {
     dateFilter = dateInput.value;
     void fetchLogs();
+  });
+
+  container.querySelector('#btn-export-csv')?.addEventListener('click', () => {
+    if (logs.length === 0) {
+      showToast('Tidak ada data untuk diekspor.', 'info');
+      return;
+    }
+    downloadLogsCsv(logs);
+    showToast('File CSV berhasil diunduh.', 'success');
   });
 
   await fetchLogs();

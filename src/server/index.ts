@@ -21,7 +21,7 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'https:', 'http:'],
         frameSrc: ["'self'", 'https://www.openstreetmap.org'],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", 'https://*.supabase.co'],
       },
     },
   })
@@ -49,15 +49,16 @@ app.use('/api', authRoutes);
 app.use('/api', attendanceRoutes);
 app.use('/api', adminRoutes);
 
-const publicDir = path.resolve(process.cwd(), 'public');
-app.use(express.static(publicDir));
+const assetsDir = path.resolve(process.cwd(), 'assets');
+const indexHtmlPath = path.resolve(process.cwd(), 'index.html');
+app.use('/assets', express.static(assetsDir));
 
-app.get('/{*splat}', (req: Request, res: Response) => {
+app.get('*', (req: Request, res: Response) => {
   if (req.path.startsWith('/api/')) {
     res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
     return;
   }
-  res.sendFile(path.join(publicDir, 'index.html'));
+  res.sendFile(indexHtmlPath);
 });
 
 async function bootstrap() {

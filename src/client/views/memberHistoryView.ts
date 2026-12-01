@@ -1,5 +1,4 @@
 import type { AttendanceLog } from '../../shared/types';
-import { api, ApiError } from '../api';
 import {
   escapeHtml,
   formatIsoDateDDMMYYYY,
@@ -7,16 +6,16 @@ import {
   renderStatusPill,
 } from '../format';
 import { icons } from '../icons';
+import { lokabsensiService } from '../service';
 
 export async function renderMemberHistoryView(container: HTMLElement): Promise<void> {
   container.innerHTML = `<div class="card"><div class="empty-state">Memuat riwayat absensi pribadi...</div></div>`;
 
   let logs: AttendanceLog[] = [];
   try {
-    const res = await api.get<{ logs: AttendanceLog[] }>('/api/attendance/history');
-    logs = res.logs;
+    logs = await lokabsensiService.getMyHistory();
   } catch (err) {
-    const msg = err instanceof ApiError ? err.message : 'Gagal memuat riwayat absensi.';
+    const msg = err instanceof Error ? err.message : 'Gagal memuat riwayat absensi.';
     container.innerHTML = `<div class="card"><div class="empty-state">${escapeHtml(msg)}</div></div>`;
     return;
   }

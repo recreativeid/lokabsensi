@@ -1,8 +1,8 @@
 import { calculateHaversineMeters, formatCoord } from '../../shared/geo';
 import type { TodayAttendancePayload } from '../../shared/types';
-import { api, ApiError } from '../api';
 import { escapeHtml, formatIsoToWibHHMM } from '../format';
 import { icons } from '../icons';
+import { lokabsensiService } from '../service';
 import { showToast } from '../toast';
 
 interface GpsReading {
@@ -43,9 +43,9 @@ export async function renderMemberHomeView(container: HTMLElement): Promise<void
 
   let payload: TodayAttendancePayload;
   try {
-    payload = await api.get<TodayAttendancePayload>('/api/attendance/today');
+    payload = await lokabsensiService.getTodayAttendance();
   } catch (err) {
-    const msg = err instanceof ApiError ? err.message : 'Gagal memuat presensi.';
+    const msg = err instanceof Error ? err.message : 'Gagal memuat presensi.';
     container.innerHTML = `<div class="card"><div class="empty-state">${escapeHtml(msg)}</div></div>`;
     return;
   }
@@ -123,17 +123,15 @@ export async function renderMemberHomeView(container: HTMLElement): Promise<void
         return;
       }
 
-      const endpoint =
-        kind === 'checkin' ? '/api/attendance/checkin' : '/api/attendance/checkout';
-      const result = await api.post<{ message: string }>(endpoint, {
-        lat: reading.lat,
-        lng: reading.lng,
-      });
+      const result =
+        kind === 'checkin'
+          ? await lokabsensiService.checkin(reading.lat, reading.lng)
+          : await lokabsensiService.checkout(reading.lat, reading.lng);
 
       showToast(result.message, 'success');
-      payload = await api.get<TodayAttendancePayload>('/api/attendance/today');
+      payload = await lokabsensiService.getTodayAttendance();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Gagal mengirim presensi.';
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim presensi.';
       showToast(msg, 'error');
     } finally {
       actionBusy = false;
