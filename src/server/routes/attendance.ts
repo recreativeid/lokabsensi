@@ -171,7 +171,7 @@ router.post('/attendance/checkout', async (req: AuthenticatedRequest, res: Respo
       user_id: userId,
       attendance_date: todayIso,
       checkout_time: now.toISOString(),
-      checkout_status: 'Tepat Waktu',
+      checkout_status: 'Pulang',
       checkout_lat: coords.lat,
       checkout_lng: coords.lng,
       checkout_distance_m: distanceMeters,

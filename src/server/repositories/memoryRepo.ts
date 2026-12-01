@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import {
+  buildSeedAttendanceLogs,
+  SEED_SETTINGS,
+  SEED_TEACHERS,
+} from '../../shared/seedData';
 import type {
   AppSettings,
   AttendanceLog,
@@ -8,7 +13,6 @@ import type {
   StoredUser,
   UserStatus,
 } from '../../shared/types';
-import { getTodayDateIso } from '../utils/time';
 import type {
   CreateUserInput,
   DataRepository,
@@ -25,7 +29,6 @@ function toPublicUser(user: StoredUser): PublicUser {
 
 /**
  * In-memory repository used automatically when Supabase credentials are not yet configured.
- * Allows instant local preview and UI testing of every desktop & mobile screen.
  */
 export class MemoryRepository implements DataRepository {
   private settings: AppSettings;
@@ -36,14 +39,7 @@ export class MemoryRepository implements DataRepository {
   constructor() {
     this.settings = {
       id: 1,
-      org_name: 'LokAbsensi',
-      org_subtitle: 'TK BA AR RAHMAH',
-      logo_url: './assets/logo.jpg',
-      target_lat: -7.31533,
-      target_lng: 110.17606,
-      radius_meters: 30000,
-      max_checkin_time: '09:00',
-      min_checkout_time: '15:00',
+      ...SEED_SETTINGS,
       updated_at: new Date().toISOString(),
     };
   }
@@ -55,174 +51,36 @@ export class MemoryRepository implements DataRepository {
     const now = new Date().toISOString();
     const memberHash = await bcrypt.hash('guru123', 10);
 
-    const adminId = crypto.randomUUID();
-    const sriId = crypto.randomUUID();
-    const indraId = crypto.randomUUID();
-    const fitriId = crypto.randomUUID();
-    const pujiId = crypto.randomUUID();
-    const pendingId = crypto.randomUUID();
+    this.users.push({
+      id: crypto.randomUUID(),
+      full_name: 'Administrator',
+      username: 'admin',
+      password_hash: defaultAdminPasswordHash,
+      role: 'admin',
+      role_label: 'Super Admin',
+      status: 'active',
+      created_at: now,
+      updated_at: now,
+    });
 
-    this.users.push(
-      {
-        id: adminId,
-        full_name: 'Administrator',
-        username: 'admin',
-        password_hash: defaultAdminPasswordHash,
-        role: 'admin',
-        role_label: 'Super Admin',
+    const userIdByUsername = new Map<string, string>();
+    for (const t of SEED_TEACHERS) {
+      const id = crypto.randomUUID();
+      userIdByUsername.set(t.username, id);
+      this.users.push({
+        id,
+        full_name: t.full_name,
+        username: t.username,
+        password_hash: memberHash,
+        role: 'member',
+        role_label: t.role_label,
         status: 'active',
         created_at: now,
         updated_at: now,
-      },
-      {
-        id: sriId,
-        full_name: 'Sri Rejeki, S.Pd',
-        username: 'sri123',
-        password_hash: memberHash,
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: indraId,
-        full_name: 'Indra Hardiyanti, S.Pd',
-        username: 'indra123',
-        password_hash: memberHash,
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: fitriId,
-        full_name: 'Fitriyani, S.Pd',
-        username: 'fitri123',
-        password_hash: memberHash,
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: pujiId,
-        full_name: 'Puji Setiya Utami, S.Ag',
-        username: 'tami123',
-        password_hash: memberHash,
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: pendingId,
-        full_name: 'Rina Kusuma, S.Pd',
-        username: 'rina2026',
-        password_hash: memberHash,
-        role: 'member',
-        role_label: 'Guru',
-        status: 'pending',
-        created_at: now,
-        updated_at: now,
-      }
-    );
+      });
+    }
 
-    const today = getTodayDateIso();
-    const yesterdayDate = new Date(Date.now() - 86_400_000);
-    const yesterday = getTodayDateIso(yesterdayDate);
-    const twoDaysAgo = getTodayDateIso(new Date(Date.now() - 2 * 86_400_000));
-
-    this.logs.push(
-      {
-        id: crypto.randomUUID(),
-        user_id: indraId,
-        attendance_date: today,
-        checkin_time: `${today}T00:26:00.000Z`,
-        checkin_status: 'Tepat Waktu',
-        checkin_lat: -7.3148,
-        checkin_lng: 110.1759,
-        checkin_distance_m: 61,
-        checkout_time: null,
-        checkout_status: null,
-        checkout_lat: null,
-        checkout_lng: null,
-        checkout_distance_m: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: crypto.randomUUID(),
-        user_id: fitriId,
-        attendance_date: today,
-        checkin_time: `${today}T00:12:00.000Z`,
-        checkin_status: 'Tepat Waktu',
-        checkin_lat: -7.3151,
-        checkin_lng: 110.1763,
-        checkin_distance_m: 36,
-        checkout_time: null,
-        checkout_status: null,
-        checkout_lat: null,
-        checkout_lng: null,
-        checkout_distance_m: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: crypto.randomUUID(),
-        user_id: pujiId,
-        attendance_date: today,
-        checkin_time: `${today}T02:18:00.000Z`,
-        checkin_status: 'Terlambat',
-        checkin_lat: -7.3159,
-        checkin_lng: 110.1752,
-        checkin_distance_m: 114,
-        checkout_time: null,
-        checkout_status: null,
-        checkout_lat: null,
-        checkout_lng: null,
-        checkout_distance_m: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: crypto.randomUUID(),
-        user_id: sriId,
-        attendance_date: yesterday,
-        checkin_time: `${yesterday}T00:03:00.000Z`,
-        checkin_status: 'Tepat Waktu',
-        checkin_lat: -7.3152,
-        checkin_lng: 110.176,
-        checkin_distance_m: 16,
-        checkout_time: `${yesterday}T08:12:00.000Z`,
-        checkout_status: 'Tepat Waktu',
-        checkout_lat: -7.3153,
-        checkout_lng: 110.1761,
-        checkout_distance_m: 6,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: crypto.randomUUID(),
-        user_id: sriId,
-        attendance_date: twoDaysAgo,
-        checkin_time: `${twoDaysAgo}T02:35:00.000Z`,
-        checkin_status: 'Terlambat',
-        checkin_lat: -7.315,
-        checkin_lng: 110.1764,
-        checkin_distance_m: 52,
-        checkout_time: `${twoDaysAgo}T08:05:00.000Z`,
-        checkout_status: 'Tepat Waktu',
-        checkout_lat: -7.3151,
-        checkout_lng: 110.1762,
-        checkout_distance_m: 30,
-        created_at: now,
-        updated_at: now,
-      }
-    );
+    this.logs = buildSeedAttendanceLogs(userIdByUsername, () => crypto.randomUUID());
   }
 
   async getSettings(): Promise<AppSettings> {
@@ -329,7 +187,7 @@ export class MemoryRepository implements DataRepository {
     return { ...log };
   }
 
-  async listUserAttendanceHistory(userId: string, limit = 60): Promise<AttendanceLog[]> {
+  async listUserAttendanceHistory(userId: string, limit = 90): Promise<AttendanceLog[]> {
     return this.logs
       .filter((l) => l.user_id === userId)
       .sort((a, b) => b.attendance_date.localeCompare(a.attendance_date))

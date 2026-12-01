@@ -7,12 +7,12 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- 1. Pengaturan Instansi & Lokasi Presensi (Single-row config id = 1)
 CREATE TABLE IF NOT EXISTS public.app_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  org_name TEXT NOT NULL DEFAULT 'LokAbsensi',
-  org_subtitle TEXT NOT NULL DEFAULT 'Presensi Lokasi Cerdas',
+  org_name TEXT NOT NULL DEFAULT 'BA AR RAHMAH',
+  org_subtitle TEXT NOT NULL DEFAULT 'TK & PAUD Ceria',
   logo_url TEXT DEFAULT './assets/logo.jpg',
   target_lat DOUBLE PRECISION NOT NULL DEFAULT -7.31533,
   target_lng DOUBLE PRECISION NOT NULL DEFAULT 110.17606,
-  radius_meters INTEGER NOT NULL DEFAULT 100 CHECK (radius_meters >= 10),
+  radius_meters INTEGER NOT NULL DEFAULT 30000 CHECK (radius_meters >= 10),
   max_checkin_time TEXT NOT NULL DEFAULT '09:00',
   min_checkout_time TEXT NOT NULL DEFAULT '15:00',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS public.attendance_logs (
   checkin_lng DOUBLE PRECISION,
   checkin_distance_m INTEGER,
   checkout_time TIMESTAMPTZ,
-  checkout_status TEXT CHECK (checkout_status IN ('Tepat Waktu', 'Pulang Awal')),
+  checkout_status TEXT CHECK (checkout_status IN ('Tepat Waktu', 'Pulang Awal', 'Pulang', 'Belum')),
   checkout_lat DOUBLE PRECISION,
   checkout_lng DOUBLE PRECISION,
   checkout_distance_m INTEGER,
@@ -84,12 +84,12 @@ INSERT INTO public.app_settings (
 )
 VALUES (
   1,
-  'LokAbsensi',
-  'Presensi Lokasi Cerdas',
+  'BA AR RAHMAH',
+  'TK & PAUD Ceria',
   './assets/logo.jpg',
   -7.31533,
   110.17606,
-  100,
+  30000,
   '09:00',
   '15:00'
 )
@@ -470,7 +470,7 @@ BEGIN
   UPDATE public.attendance_logs
   SET
     checkout_time = NOW(),
-    checkout_status = 'Tepat Waktu',
+    checkout_status = 'Pulang',
     checkout_lat = p_lat,
     checkout_lng = p_lng,
     checkout_distance_m = v_dist,

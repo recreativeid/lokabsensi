@@ -63,6 +63,9 @@ export function renderStatusPill(status: string | null | undefined): string {
   if (status === 'Tepat Waktu' || status === 'Aktif') {
     return `<span class="pill pill-green">${escapeHtml(status)}</span>`;
   }
+  if (status === 'Pulang') {
+    return `<span class="pill pill-blue">${escapeHtml(status)}</span>`;
+  }
   if (status === 'Terlambat' || status === 'Ditolak') {
     return `<span class="pill pill-red">${escapeHtml(status)}</span>`;
   }

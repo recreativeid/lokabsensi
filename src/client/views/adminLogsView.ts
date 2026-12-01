@@ -144,8 +144,10 @@ function openLocationModal(log: AttendanceLogWithUser): void {
 }
 
 export async function renderAdminLogsView(container: HTMLElement): Promise<void> {
+  const PAGE_SIZE = 60;
   let search = '';
   let dateFilter = '';
+  let visibleCount = PAGE_SIZE;
   let logs: AttendanceLogWithUser[] = [];
   let loading = true;
   let errorMsg = '';
@@ -154,6 +156,7 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
   async function fetchLogs(): Promise<void> {
     loading = true;
     errorMsg = '';
+    visibleCount = PAGE_SIZE;
     renderRowsOnly();
 
     try {
@@ -188,7 +191,10 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
       return;
     }
 
-    const desktopRows = logs
+    const visibleLogs = logs.slice(0, visibleCount);
+    const remaining = logs.length - visibleLogs.length;
+
+    const desktopRows = visibleLogs
       .map(
         (log) => `
         <tr>
@@ -221,7 +227,7 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
       )
       .join('');
 
-    const mobileCards = logs
+    const mobileCards = visibleLogs
       .map(
         (log) => `
         <article class="mobile-item">
@@ -276,6 +282,17 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
         </table>
       </div>
       <div class="mobile-list">${mobileCards}</div>
+      ${
+        remaining > 0
+          ? `
+            <div style="display:flex;justify-content:center;padding-top:16px;">
+              <button type="button" id="btn-load-more-logs" class="btn btn-secondary btn-sm">
+                Muat Lebih Banyak (${remaining} tersisa)
+              </button>
+            </div>
+          `
+          : ''
+      }
     `;
 
     bodyEl.querySelectorAll<HTMLButtonElement>('[data-view-map]').forEach((btn) => {
@@ -283,6 +300,11 @@ export async function renderAdminLogsView(container: HTMLElement): Promise<void>
         const log = logs.find((l) => l.id === btn.dataset.viewMap);
         if (log) openLocationModal(log);
       });
+    });
+
+    bodyEl.querySelector('#btn-load-more-logs')?.addEventListener('click', () => {
+      visibleCount += PAGE_SIZE;
+      renderRowsOnly();
     });
   }
 

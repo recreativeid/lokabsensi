@@ -1,7 +1,7 @@
 export type UserRole = 'admin' | 'member';
 export type UserStatus = 'pending' | 'active' | 'rejected';
 export type CheckinStatus = 'Tepat Waktu' | 'Terlambat';
-export type CheckoutStatus = 'Tepat Waktu' | 'Pulang Awal';
+export type CheckoutStatus = 'Tepat Waktu' | 'Pulang Awal' | 'Pulang' | 'Belum';
 
 export interface PublicUser {
   id: string;

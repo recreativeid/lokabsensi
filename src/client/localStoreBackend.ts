@@ -1,4 +1,9 @@
 import { calculateHaversineMeters } from '../shared/geo';
+import {
+  buildSeedAttendanceLogs,
+  SEED_SETTINGS,
+  SEED_TEACHERS,
+} from '../shared/seedData';
 import type {
   AdminUsersPayload,
   AppSettings,
@@ -12,7 +17,8 @@ import type {
 } from '../shared/types';
 import { formatIsoDateDDMMYYYY } from './format';
 
-const STORAGE_KEY = 'lokabsensi_preview_db_v1';
+const OLD_STORAGE_KEY = 'lokabsensi_preview_db_v1';
+const STORAGE_KEY = 'lokabsensi_preview_db_v2';
 const SESSION_KEY = 'lokabsensi_preview_uid';
 
 interface LocalUser extends PublicUser {
@@ -65,198 +71,57 @@ function toPublicUser(u: LocalUser): PublicUser {
 
 function createSeedDb(): LocalPreviewDb {
   const now = new Date().toISOString();
-  const { todayIso } = getWibParts();
-  const yesterdayIso = getWibParts(new Date(Date.now() - 86_400_000)).todayIso;
-  const twoDaysAgoIso = getWibParts(new Date(Date.now() - 2 * 86_400_000)).todayIso;
 
-  const adminId = createId();
-  const sriId = createId();
-  const indraId = createId();
-  const fitriId = createId();
-  const pujiId = createId();
-  const pendingId = createId();
+  const users: LocalUser[] = [
+    {
+      id: createId(),
+      full_name: 'Administrator',
+      username: 'admin',
+      password: 'admin123',
+      role: 'admin',
+      role_label: 'Super Admin',
+      status: 'active',
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+
+  const userIdByUsername = new Map<string, string>();
+  for (const t of SEED_TEACHERS) {
+    const id = createId();
+    userIdByUsername.set(t.username, id);
+    users.push({
+      id,
+      full_name: t.full_name,
+      username: t.username,
+      password: 'guru123',
+      role: 'member',
+      role_label: t.role_label,
+      status: 'active',
+      created_at: now,
+      updated_at: now,
+    });
+  }
+
+  const logs = buildSeedAttendanceLogs(userIdByUsername, (idx) => `seed-log-${idx + 1}`);
 
   return {
     settings: {
       id: 1,
-      org_name: 'LokAbsensi',
-      org_subtitle: 'TK BA AR RAHMAH',
-      logo_url: './assets/logo.jpg',
-      target_lat: -7.31533,
-      target_lng: 110.17606,
-      radius_meters: 30000,
-      max_checkin_time: '09:00',
-      min_checkout_time: '15:00',
+      ...SEED_SETTINGS,
       updated_at: now,
     },
-    users: [
-      {
-        id: adminId,
-        full_name: 'Administrator',
-        username: 'admin',
-        password: 'admin123',
-        role: 'admin',
-        role_label: 'Super Admin',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: sriId,
-        full_name: 'Sri Rejeki, S.Pd',
-        username: 'sri123',
-        password: 'guru123',
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: indraId,
-        full_name: 'Indra Hardiyanti, S.Pd',
-        username: 'indra123',
-        password: 'guru123',
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: fitriId,
-        full_name: 'Fitriyani, S.Pd',
-        username: 'fitri123',
-        password: 'guru123',
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: pujiId,
-        full_name: 'Puji Setiya Utami, S.Ag',
-        username: 'tami123',
-        password: 'guru123',
-        role: 'member',
-        role_label: 'Guru',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: pendingId,
-        full_name: 'Rina Kusuma, S.Pd',
-        username: 'rina2026',
-        password: 'guru123',
-        role: 'member',
-        role_label: 'Guru',
-        status: 'pending',
-        created_at: now,
-        updated_at: now,
-      },
-    ],
-    logs: [
-      {
-        id: createId(),
-        user_id: indraId,
-        attendance_date: todayIso,
-        checkin_time: `${todayIso}T00:26:00.000Z`,
-        checkin_status: 'Tepat Waktu',
-        checkin_lat: -7.3148,
-        checkin_lng: 110.1759,
-        checkin_distance_m: 61,
-        checkout_time: null,
-        checkout_status: null,
-        checkout_lat: null,
-        checkout_lng: null,
-        checkout_distance_m: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: createId(),
-        user_id: fitriId,
-        attendance_date: todayIso,
-        checkin_time: `${todayIso}T00:12:00.000Z`,
-        checkin_status: 'Tepat Waktu',
-        checkin_lat: -7.3151,
-        checkin_lng: 110.1763,
-        checkin_distance_m: 36,
-        checkout_time: null,
-        checkout_status: null,
-        checkout_lat: null,
-        checkout_lng: null,
-        checkout_distance_m: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: createId(),
-        user_id: pujiId,
-        attendance_date: todayIso,
-        checkin_time: `${todayIso}T02:18:00.000Z`,
-        checkin_status: 'Terlambat',
-        checkin_lat: -7.3159,
-        checkin_lng: 110.1752,
-        checkin_distance_m: 114,
-        checkout_time: null,
-        checkout_status: null,
-        checkout_lat: null,
-        checkout_lng: null,
-        checkout_distance_m: null,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: createId(),
-        user_id: sriId,
-        attendance_date: yesterdayIso,
-        checkin_time: `${yesterdayIso}T00:03:00.000Z`,
-        checkin_status: 'Tepat Waktu',
-        checkin_lat: -7.3152,
-        checkin_lng: 110.176,
-        checkin_distance_m: 16,
-        checkout_time: `${yesterdayIso}T08:12:00.000Z`,
-        checkout_status: 'Tepat Waktu',
-        checkout_lat: -7.3153,
-        checkout_lng: 110.1761,
-        checkout_distance_m: 6,
-        created_at: now,
-        updated_at: now,
-      },
-      {
-        id: createId(),
-        user_id: sriId,
-        attendance_date: twoDaysAgoIso,
-        checkin_time: `${twoDaysAgoIso}T02:35:00.000Z`,
-        checkin_status: 'Terlambat',
-        checkin_lat: -7.315,
-        checkin_lng: 110.1764,
-        checkin_distance_m: 52,
-        checkout_time: `${twoDaysAgoIso}T08:05:00.000Z`,
-        checkout_status: 'Tepat Waktu',
-        checkout_lat: -7.3151,
-        checkout_lng: 110.1762,
-        checkout_distance_m: 30,
-        created_at: now,
-        updated_at: now,
-      },
-    ],
+    users,
+    logs,
   };
 }
 
 function loadDb(): LocalPreviewDb {
   try {
+    localStorage.removeItem(OLD_STORAGE_KEY);
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as LocalPreviewDb;
-      if (parsed.settings?.org_subtitle?.includes('Mode Preview')) {
-        parsed.settings.org_subtitle = 'TK BA AR RAHMAH';
-        saveDb(parsed);
-      }
-      return parsed;
+      return JSON.parse(raw) as LocalPreviewDb;
     }
   } catch {
     // reset seed
@@ -460,7 +325,7 @@ export const localStoreBackend = {
     }
 
     log.checkout_time = now.toISOString();
-    log.checkout_status = 'Tepat Waktu';
+    log.checkout_status = 'Pulang';
     log.checkout_lat = lat;
     log.checkout_lng = lng;
     log.checkout_distance_m = distance;
@@ -575,7 +440,11 @@ export const localStoreBackend = {
           },
         };
       })
-      .sort((a, b) => b.attendance_date.localeCompare(a.attendance_date));
+      .sort((a, b) => {
+        const dateCmp = b.attendance_date.localeCompare(a.attendance_date);
+        if (dateCmp !== 0) return dateCmp;
+        return (b.checkin_time || '').localeCompare(a.checkin_time || '');
+      });
 
     if (filter.date) {
       list = list.filter((l) => l.attendance_date === filter.date);
