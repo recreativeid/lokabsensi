@@ -1,0 +1,5 @@
+node_modules/
+dist/
+public/assets/app.js
+public/assets/app.js.map
+.env
