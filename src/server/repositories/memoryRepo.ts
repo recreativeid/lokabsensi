@@ -37,7 +37,7 @@ export class MemoryRepository implements DataRepository {
     this.settings = {
       id: 1,
       org_name: 'LokAbsensi',
-      org_subtitle: 'TK BA AR RAHMAH • Mode Preview',
+      org_subtitle: 'TK BA AR RAHMAH',
       logo_url: './assets/logo.jpg',
       target_lat: -7.31533,
       target_lng: 110.17606,

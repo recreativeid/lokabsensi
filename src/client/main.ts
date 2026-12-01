@@ -267,16 +267,11 @@ function renderLogin(): void {
       state.activeTab = payload.user.role === 'admin' ? 'dashboard' : 'beranda';
       renderAuthenticatedShell();
     },
-    onConfigChanged: async () => {
-      await bootstrap(true);
-    },
   });
 }
 
-async function bootstrap(skipInit = false): Promise<void> {
-  if (!skipInit) {
-    await initService();
-  }
+async function bootstrap(): Promise<void> {
+  await initService();
 
   try {
     const me = await lokabsensiService.me();

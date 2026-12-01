@@ -80,7 +80,7 @@ function createSeedDb(): LocalPreviewDb {
     settings: {
       id: 1,
       org_name: 'LokAbsensi',
-      org_subtitle: 'TK BA AR RAHMAH • Mode Preview',
+      org_subtitle: 'TK BA AR RAHMAH',
       logo_url: './assets/logo.jpg',
       target_lat: -7.31533,
       target_lng: 110.17606,
@@ -251,7 +251,12 @@ function loadDb(): LocalPreviewDb {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      return JSON.parse(raw) as LocalPreviewDb;
+      const parsed = JSON.parse(raw) as LocalPreviewDb;
+      if (parsed.settings?.org_subtitle?.includes('Mode Preview')) {
+        parsed.settings.org_subtitle = 'TK BA AR RAHMAH';
+        saveDb(parsed);
+      }
+      return parsed;
     }
   } catch {
     // reset seed
